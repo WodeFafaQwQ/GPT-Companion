@@ -36,6 +36,9 @@ public sealed class Settings {
  public int InitialX=int.MinValue,InitialY=int.MinValue;
  public bool Topmost=true, Sound=false, Wander=false, Quiet=false, Monitor=true, QuotaEnabled=true, HideNativeOnStart=false;
  public bool OsuManiaEnabled=true;
+ public bool OsuManiaTelemetry=true,OsuManiaAutoKeys=true,OsuManiaShowResults=true;
+ public string OsuManiaTosuPath="";
+ public MalodyOptions Malody=new MalodyOptions();
  public bool Cs2Enabled=true,Cs2FixedPosition;
  public string Cs2ExePath="",Cs2Corner="right";
  public int Cs2FixedX=int.MinValue,Cs2FixedY=int.MinValue;

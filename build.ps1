@@ -1,4 +1,4 @@
-﻿param([string]$OutputName = 'DragonCompanion.exe')
+param([string]$OutputName = 'DragonCompanion.exe')
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 $versionSource = Get-Content -LiteralPath (Join-Path $projectRoot 'src/AppVersion.cs') -Raw -Encoding UTF8
@@ -22,8 +22,8 @@ $uiAutomationRefs = @('UIAutomationClient', 'UIAutomationTypes', 'WindowsBase') 
     if (-not $assembly) { throw "Required Windows UI Automation assembly missing: $_" }
     '/reference:' + $assembly.FullName
 }
-$compilerArgs = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/utf8output', ('/out:' + $outputPath), ('/win32manifest:' + (Join-Path $projectRoot 'app.manifest')), '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll', '/reference:System.Web.Extensions.dll') + $uiAutomationRefs + @(('/resource:' + (Join-Path $projectRoot 'assets/anime.png') + ',anime.png'), ('/resource:' + (Join-Path $projectRoot 'assets/pixel.png') + ',pixel.png'))
-foreach ($skinName in @('anime-daily-8','pixel-daily-8','anime-tasks-8','pixel-tasks-8','anime-walk','pixel-walk','anime-lift','pixel-lift','anime-rig','pixel-rig','anime-wings','pixel-wings','anime-pickup','pixel-pickup','anime-mania','pixel-mania','anime-cs2','pixel-cs2','osu-mania-icon','cs2-icon')) { $compilerArgs += ('/resource:' + (Join-Path $projectRoot ('assets/' + $skinName + '.png')) + ',' + $skinName + '.png') }
+$compilerArgs = @('/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/utf8output', ('/out:' + $outputPath), ('/win32manifest:' + (Join-Path $projectRoot 'app.manifest')), '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.IO.Compression.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll', '/reference:System.Web.Extensions.dll') + $uiAutomationRefs + @(('/resource:' + (Join-Path $projectRoot 'assets/anime.png') + ',anime.png'), ('/resource:' + (Join-Path $projectRoot 'assets/pixel.png') + ',pixel.png'))
+foreach ($skinName in @('anime-daily-8','pixel-daily-8','anime-tasks-8','pixel-tasks-8','anime-walk','pixel-walk','anime-lift','pixel-lift','anime-rig','pixel-rig','anime-wings','pixel-wings','anime-pickup','pixel-pickup','anime-mania','pixel-mania','anime-cs2','pixel-cs2','osu-mania-icon','cs2-icon','malody-v-icon')) { $compilerArgs += ('/resource:' + (Join-Path $projectRoot ('assets/' + $skinName + '.png')) + ',' + $skinName + '.png') }
 foreach ($style in @('pixel','anime')) { $compilerArgs += ('/resource:' + (Join-Path $projectRoot ('assets/' + $style + '-activity-model-v1.png')) + ',' + $style + '-activity-model.png') }
 foreach ($style in @('pixel','anime')) { $compilerArgs += ('/resource:' + (Join-Path $projectRoot ('assets/' + $style + '-reminder-clean-v1.png')) + ',' + $style + '-reminder-clean.png') }
 $compilerArgs += ('/win32icon:' + $iconPath)

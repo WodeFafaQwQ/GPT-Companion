@@ -23,12 +23,18 @@ public interface IGameProfile {
  Point SavedPosition {get;set;}
  void Poll();
 }
+public interface IKeyboardGameProfile:IGameProfile {
+ int Mode {get;set;} int EffectiveMode {get;}
+ string ExePath {get;set;} string EffectiveExePath {get;} string ExecutableLabel {get;}
+ int[] KeysFor(int mode);int[] CurrentKeys {get;}void SetKeys(int mode,int[] keys);bool[] Pressed();
+}
 public sealed class GameCenter {
  readonly List<IGameProfile> profiles=new List<IGameProfile>();
  readonly Settings settings;
  public readonly OsuManiaProfile OsuMania;
  public readonly Cs2Profile Cs2;
- public GameCenter(Settings settings){this.settings=settings;OsuMania=new OsuManiaProfile(settings);Cs2=new Cs2Profile(settings);profiles.Add(OsuMania);profiles.Add(Cs2);}
+ public readonly MalodyProfile Malody;
+ public GameCenter(Settings settings){this.settings=settings;OsuMania=new OsuManiaProfile(settings);Cs2=new Cs2Profile(settings);Malody=new MalodyProfile(settings);profiles.Add(OsuMania);profiles.Add(Malody);profiles.Add(Cs2);}
  public IEnumerable<IGameProfile> Profiles {get{return profiles;}}
  public IGameProfile Active {get{return profiles.FirstOrDefault(p=>p.Enabled&&p.Running&&p.Foreground)??profiles.FirstOrDefault(p=>p.Enabled&&p.Running);}}
  public IGameProfile Find(string id){return profiles.FirstOrDefault(p=>p.Id==id);}
@@ -87,7 +93,8 @@ public sealed class ManiaSceneLayout {
 
  public bool ClickThrough(Point p){return FurnitureBounds.Contains(p)||Keycaps.Any(r=>r.Contains(p));}
 }
-public sealed class OsuManiaProfile:IGameProfile {
+public sealed class OsuManiaProfile:IKeyboardGameProfile {
+ public readonly ManiaTelemetry Telemetry=new ManiaTelemetry();
  readonly Settings settings;readonly HashSet<int> processIds=new HashSet<int>();IntPtr window;
  public OsuManiaProfile(Settings settings){this.settings=settings;}
  public string Id {get{return "osu-mania";}}
@@ -97,6 +104,7 @@ public sealed class OsuManiaProfile:IGameProfile {
  public bool Foreground {get{if(!Running)return false;uint pid;GetWindowThreadProcessId(GetForegroundWindow(),out pid);return processIds.Contains((int)pid);}}
  public System.Drawing.Rectangle ScreenBounds {get{return window!=IntPtr.Zero?Screen.FromHandle(window).WorkingArea:Screen.PrimaryScreen.WorkingArea;}}
  public int Mode {get{return ManiaKeys.NormalizeMode(settings.OsuManiaKeys);}set{settings.OsuManiaKeys=ManiaKeys.NormalizeMode(value);}}
+ public int EffectiveMode {get{int detected=Telemetry.DetectedKeys;return settings.OsuManiaAutoKeys&&detected>=4&&detected<=8?detected:Mode;}}
  public string ExePath {get{return settings.OsuManiaExePath??"";}set{settings.OsuManiaExePath=value??"";}}
  public static string FindInstalledLazer(string localAppData){foreach(string relative in new[]{"osulazer\\current\\osu!.exe","osulazer\\osu!.exe"}){var path=Path.Combine(localAppData,relative);if(File.Exists(path))return path;}return "";}
  public string EffectiveExePath {get{return string.IsNullOrWhiteSpace(ExePath)?FindInstalledLazer(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)):ExePath;}}
@@ -106,18 +114,19 @@ public sealed class OsuManiaProfile:IGameProfile {
  public bool FixedPosition {get{return settings.OsuManiaFixedPosition&&settings.OsuManiaFixedX!=int.MinValue&&settings.OsuManiaFixedY!=int.MinValue;}set{settings.OsuManiaFixedPosition=value;}}
  public Point SavedPosition {get{return new Point(settings.OsuManiaFixedX,settings.OsuManiaFixedY);}set{settings.OsuManiaFixedX=value.X;settings.OsuManiaFixedY=value.Y;settings.OsuManiaFixedPosition=true;}}
  public int[] KeysFor(int mode){mode=ManiaKeys.NormalizeMode(mode);var keys=mode==4?settings.OsuMania4:mode==5?settings.OsuMania5:mode==6?settings.OsuMania6:mode==7?settings.OsuMania7:settings.OsuMania8;return ManiaKeys.Valid(keys,mode)?(int[])keys.Clone():ManiaKeys.Defaults(mode);}
- public int[] CurrentKeys {get{return KeysFor(Mode);}}
+ public int[] CurrentKeys {get{return KeysFor(EffectiveMode);}}
  public void SetKeys(int mode,int[] keys){if(!ManiaKeys.Valid(keys,mode))throw new ArgumentException("按键必须各不相同，且数量与定轨模式一致。");var copy=(int[])keys.Clone();switch(ManiaKeys.NormalizeMode(mode)){case 5:settings.OsuMania5=copy;break;case 6:settings.OsuMania6=copy;break;case 7:settings.OsuMania7=copy;break;case 8:settings.OsuMania8=copy;break;default:settings.OsuMania4=copy;break;}}
  public bool[] Pressed(){var keys=CurrentKeys;var pressed=new bool[keys.Length];if(!Enabled||!Foreground)return pressed;for(int i=0;i<keys.Length;i++)pressed[i]=(GetAsyncKeyState(keys[i])&0x8000)!=0;return pressed;}
  public static bool IsDefaultProcess(string processName){return new[]{"osu!","osu","osu!lazer","osu!.lazer"}.Any(n=>n.Equals(processName,StringComparison.OrdinalIgnoreCase));}
  public static bool IsSelectedProcess(string selectedPath,string processName,string actualPath){if(string.IsNullOrWhiteSpace(selectedPath))return IsDefaultProcess(processName);try{return Path.GetFullPath(selectedPath).Equals(Path.GetFullPath(actualPath),StringComparison.OrdinalIgnoreCase);}catch{return false;}}
- public void Poll(){processIds.Clear();window=IntPtr.Zero;if(!Enabled)return;string selected=EffectiveExePath;var names=string.IsNullOrWhiteSpace(selected)?new[]{"osu!","osu","osu!lazer","osu!.lazer"}:new[]{Path.GetFileNameWithoutExtension(selected)};
+ public void Poll(){processIds.Clear();window=IntPtr.Zero;if(!Enabled){Telemetry.Poll(false);return;}string selected=EffectiveExePath;var names=string.IsNullOrWhiteSpace(selected)?new[]{"osu!","osu","osu!lazer","osu!.lazer"}:new[]{Path.GetFileNameWithoutExtension(selected)};
   foreach(string name in names)foreach(var process in Process.GetProcessesByName(name))try{
    string actual="";if(!string.IsNullOrWhiteSpace(selected))actual=process.MainModule.FileName;
    if(!IsSelectedProcess(selected,process.ProcessName,actual))continue;
    processIds.Add(process.Id);
    if(window==IntPtr.Zero&&process.MainWindowHandle!=IntPtr.Zero)window=process.MainWindowHandle;
   }catch{}finally{process.Dispose();}
+  Telemetry.Poll(settings.OsuManiaTelemetry&&Running);
  }
  [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr window,out uint processId);

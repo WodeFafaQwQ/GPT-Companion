@@ -106,7 +106,7 @@ public sealed partial class Dashboard {
    root.ResumeLayout(true);
   }
  }
- void SetAdaptiveContentSize(){content.Size=new Size(page=="home"?Unit(homeLogicalWidth):page=="vocabulary-cards"?Unit(vocabularyStudyWidth):Math.Max(Unit(658),viewport.ClientSize.Width),Unit(page=="home"?homeLogicalHeight:660));viewport.AutoScrollMinSize=content.Size;}
+ void SetAdaptiveContentSize(){content.Size=new Size(page=="home"?Unit(homeLogicalWidth):page=="vocabulary-cards"?Unit(vocabularyStudyWidth):Math.Max(Unit(658),viewport.ClientSize.Width),Unit(page=="home"?homeLogicalHeight:(page=="game-osu"||page=="game-malody")?955:660));viewport.AutoScrollMinSize=content.Size;}
  void ApplyAdaptivePage(){ScaleDesign(sidebar);ScaleDesign(content);ArrangeViewport();SetAdaptiveContentSize();lastLayoutSize=ClientSize;}
  void ScaleLiveCatalogRow(Control row){foreach(var dead in design.Keys.Where(c=>c.IsDisposed).ToArray())design.Remove(dead);if(!design.ContainsKey(row))design.Add(row,new DesignControl{Control=row,Bounds=row.Bounds,Margin=row.Margin,Padding=row.Padding,FontSize=row.Font.SizeInPoints,FontStyle=row.Font.Style});var item=design[row];row.Size=new Size(Unit(item.Bounds.Width),Unit(item.Bounds.Height));row.Margin=ScalePadding(item.Margin,UiUnit);ScaleDesign(row);}
  public void SetWindowClientSize(Size requested){resizeTimer.Stop();WindowState=FormWindowState.Normal;var work=Screen.FromControl(this).WorkingArea;ClientSize=FitClientToScreen(requested,work,Size-ClientSize);Location=new Point(Math.Max(work.Left,Math.Min(work.Right-Width,Left)),Math.Max(work.Top,Math.Min(work.Bottom-Height,Top)));RefreshAdaptiveLayout();resizeTimer.Stop();windowSaveTimer.Stop();RememberWindow();}
